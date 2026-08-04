@@ -1,0 +1,1 @@
+# analisador_eSocial_1.0
