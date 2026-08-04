@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisador | Rubricas - e Social</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pastel-green-metal: #99f2c8;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            margin: 0;
+            min-height: 100vh;
+            color: white;
+            transition: background 0.5s ease;
+            background: #152331;
+            background: linear-gradient(to right, #000000, #152331);
+            overflow-x: hidden;
+        }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        .glass-metal {
+            background: rgba(153, 242, 200, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(153, 242, 200, 0.3);
+        }
+
+        .text-metal {
+            color: var(--pastel-green-metal);
+            text-shadow: 0 0 10px rgba(153, 242, 200, 0.5);
+        }
+
+        .btn-action {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-action:hover {
+            transform: translateY(-5px);
+            background: rgba(153, 242, 200, 0.2);
+            border-color: var(--pastel-green-metal);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(153, 242, 200, 0.3); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--pastel-green-metal); }
+
+        .spinner-container {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        .spinner {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            border: 4px solid rgba(153, 242, 200, 0.1);
+            border-top: 4px solid var(--pastel-green-metal);
+            animation: spin 1s linear infinite;
+            box-shadow: 0 0 20px rgba(153, 242, 200, 0.4);
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .table-container {
+            max-height: 350px;
+            overflow-y: auto;
+        }
+
+        table { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+        th { text-align: left; padding: 8px; color: var(--pastel-green-metal); font-weight: 600; text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.05em; }
+        td { padding: 8px; background: rgba(255, 255, 255, 0.03); border-top: 1px solid rgba(255, 255, 255, 0.05); border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 0.8rem; position: relative; }
+        td:first-child { border-left: 1px solid rgba(255, 255, 255, 0.05); border-radius: 8px 0 0 8px; }
+        td:last-child { border-right: 1px solid rgba(255, 255, 255, 0.05); border-radius: 0 8px 8px 0; }
+
+        .skin-option { cursor: pointer; transition: transform 0.2s; }
+        .skin-option:hover { transform: scale(1.1); }
+
+        .hidden-input { display: none; }
+
+        .welcome-card {
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .error-message {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 12px;
+            border-radius: 12px;
+            margin-top: 12px;
+            display: none;
+            font-size: 0.85rem;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        .validation-item {
+            padding: 6px;
+            margin: 3px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            border-left: 3px solid var(--pastel-green-metal);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .validation-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateX(4px);
+        }
+
+        .validation-item.error { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.05); }
+        .validation-item.warning { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.05); }
+        .validation-item.success { border-left-color: #22c55e; background: rgba(34, 197, 94, 0.05); }
+
+        /* Estilos para Cards Colapsáveis */
+        .card-header {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem;
+            user-select: none;
+        }
+        .card-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s cubic-bezier(0, 1, 0, 1), padding 0.3s ease;
+            padding: 0 1rem !important;
+        }
+        .card-content.expanded {
+            max-height: 5000px;
+            transition: max-height 0.5s ease-in;
+            padding: 0 1rem 1rem 1rem !important;
+        }
+        .chevron-icon {
+            transition: transform 0.3s ease;
+        }
+        .expanded .chevron-icon {
+            transform: rotate(180deg);
+        }
+
+        /* Destaque de Erro na Tabela */
+        tr.row-error {
+            background: rgba(239, 68, 68, 0.2) !important;
+            border-left: 4px solid #ef4444;
+        }
+        tr.row-error td {
+            background: rgba(239, 68, 68, 0.1) !important;
+        }
+        
+        tr.highlight {
+            animation: highlightPulse 2s infinite;
+        }
+
+        @keyframes highlightPulse {
+            0% { box-shadow: inset 0 0 0px rgba(153, 242, 200, 0); }
+            50% { box-shadow: inset 0 0 20px rgba(153, 242, 200, 0.5); }
+            100% { box-shadow: inset 0 0 0px rgba(153, 242, 200, 0); }
+        }
+
+        /* Tooltip Simples */
+        .error-tooltip {
+            display: none;
+            position: absolute;
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            z-index: 1000;
+            width: 320px;
+            pointer-events: none;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            margin-bottom: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        tr.row-error:hover .error-tooltip {
+            display: block;
+        }
+
+        /* Paginação */
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .page-btn {
+            padding: 0.4rem;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.2s;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .page-btn:hover:not(:disabled) {
+            background: rgba(153, 242, 200, 0.2);
+            border-color: var(--pastel-green-metal);
+        }
+        .page-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        /* Dashboard Spinner Styles */
+        .dash-spinner {
+            position: relative;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: conic-gradient(var(--spinner-color) var(--percentage), rgba(255,255,255,0.05) 0);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .dash-spinner::before {
+            content: "";
+            position: absolute;
+            width: 48px;
+            height: 48px;
+            background: #152331;
+            border-radius: 50%;
+        }
+        .dash-spinner-text {
+            position: relative;
+            z-index: 1;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+
+        /* Modal Popup */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: rgba(21, 35, 49, 0.95);
+            border: 1px solid rgba(153, 242, 200, 0.3);
+            border-radius: 16px;
+            padding: 1.5rem;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 1rem;
+        }
+
+        .modal-header h3 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--pastel-green-metal);
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--pastel-green-metal);
+            cursor: pointer;
+            font-size: 1.5rem;
+            padding: 0;
+        }
+
+        .modal-body {
+            font-size: 0.85rem;
+            line-height: 1.6;
+        }
+
+        .divergent-item {
+            padding: 8px;
+            margin: 4px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 6px;
+            border-left: 3px solid #ef4444;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.8rem;
+        }
+
+        .divergent-item:hover {
+            background: rgba(239, 68, 68, 0.1);
+            transform: translateX(4px);
+        }
+
+        .divergent-item-title {
+            font-weight: 600;
+            color: var(--pastel-green-metal);
+        }
+
+        .divergent-item-detail {
+            font-size: 0.75rem;
+            color: #fca5a5;
+            margin-top: 2px;
+        }
+
+        /* Título como Card */
+        .title-card {
+            background: rgba(153, 242, 200, 0.08);
+            border: 1px solid rgba(153, 242, 200, 0.2);
+            padding: 1.2rem;
+            border-radius: 16px;
+            margin-bottom: 1rem;
+            text-align: center;
+        }
+
+        .title-card h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+        }
+
+        .title-card .text-metal {
+            display: inline;
+        }
+
+        /* Import Zone Centralizado */
+        .import-zone-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 60vh;
+        }
+
+        .import-card {
+            width: 100%;
+            max-width: 450px;
+            background: rgba(153, 242, 200, 0.08);
+            border: 2px dashed rgba(153, 242, 200, 0.4);
+            padding: 2rem;
+            border-radius: 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .import-card:hover {
+            border-color: rgba(153, 242, 200, 0.7);
+            background: rgba(153, 242, 200, 0.12);
+        }
+
+        /* Welcome Popup */
+        .welcome-popup {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 250;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .welcome-popup.show {
+            display: flex;
+        }
+
+        .welcome-popup-content {
+            background: rgba(153, 242, 200, 0.1);
+            border: 1px solid rgba(153, 242, 200, 0.3);
+            border-radius: 20px;
+            padding: 2rem;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .welcome-popup-icon {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 1.5rem;
+            background: rgba(153, 242, 200, 0.15);
+            border: 2px solid rgba(153, 242, 200, 0.4);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .welcome-popup-icon i {
+            color: var(--pastel-green-metal);
+            font-size: 2rem;
+        }
+
+        .welcome-popup h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--pastel-green-metal);
+            margin-bottom: 1rem;
+        }
+
+        .welcome-popup p {
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 1.5rem;
+            line-height: 1.6;
+        }
+
+        .welcome-popup-btn {
+            background: rgba(153, 242, 200, 0.2);
+            border: 1px solid rgba(153, 242, 200, 0.5);
+            color: var(--pastel-green-metal);
+            padding: 0.75rem 2rem;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+
+        .welcome-popup-btn:hover {
+            background: rgba(153, 242, 200, 0.3);
+            border-color: var(--pastel-green-metal);
+            transform: translateY(-2px);
+        }
+
+        /* Dialog para escolher tipo de export */
+        .export-dialog {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(4px);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .export-dialog.show {
+            display: flex;
+        }
+
+        .export-dialog-content {
+            background: rgba(21, 35, 49, 0.95);
+            border: 1px solid rgba(153, 242, 200, 0.3);
+            border-radius: 16px;
+            padding: 2rem;
+            max-width: 450px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .export-dialog-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--pastel-green-metal);
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+
+        .export-dialog-buttons {
+            display: flex;
+            gap: 1rem;
+            flex-direction: column;
+        }
+
+        .export-btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 1px solid rgba(153, 242, 200, 0.3);
+            font-size: 0.95rem;
+        }
+
+        .export-btn-errors {
+            background: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+            border-color: rgba(239, 68, 68, 0.3);
+        }
+
+        .export-btn-errors:hover {
+            background: rgba(239, 68, 68, 0.25);
+            border-color: rgba(239, 68, 68, 0.5);
+        }
+
+        .export-btn-complete {
+            background: rgba(153, 242, 200, 0.15);
+            color: var(--pastel-green-metal);
+            border-color: rgba(153, 242, 200, 0.3);
+        }
+
+        .export-btn-complete:hover {
+            background: rgba(153, 242, 200, 0.25);
+            border-color: var(--pastel-green-metal);
+        }
+
+        .export-btn-cancel {
+            background: rgba(255, 255, 255, 0.05);
+            color: rgba(255, 255, 255, 0.7);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .export-btn-cancel:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+    </style>
+</head>
+<body id="main-body">
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="spinner-container">
+        <div class="relative">
+            <div class="spinner"></div>
+            <div id="progress-text" class="absolute inset-0 flex items-center justify-center font-bold text-xl text-metal">0%</div>
+        </div>
+        <p class="mt-6 text-metal font-medium tracking-widest animate-pulse">PROCESSANDO DADOS METÁLICOS...</p>
+    </div>
+
+    <!-- Welcome Popup -->
+    <div id="welcome-popup" class="welcome-popup">
+        <div class="welcome-popup-content">
+            <div class="welcome-popup-icon">
+                <i data-lucide="check-circle" class="w-10 h-10"></i>
+            </div>
+            <h2>Arquivo Importado com Sucesso!</h2>
+            <p>Seu arquivo foi carregado e está pronto para análise. Clique no botão abaixo para iniciar a validação automática das rubricas conforme as regras de conformidade eSocial.</p>
+            <button class="welcome-popup-btn" onclick="proceedWithAnalysis()">Analisar Arquivo</button>
+        </div>
+    </div>
+
+    <!-- Modal para Rubricas Divergentes -->
+    <div id="divergent-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Detalhes da Rubrica Divergente</h3>
+                <button class="modal-close" onclick="closeDivergentModal()">×</button>
+            </div>
+            <div class="modal-body">
+                <div id="modal-divergent-details"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Dialog -->
+    <div id="export-dialog" class="export-dialog">
+        <div class="export-dialog-content">
+            <div class="export-dialog-title">Escolha o tipo de relatório</div>
+            <div class="export-dialog-buttons">
+                <button class="export-btn export-btn-errors" onclick="exportExcelErrors()">
+                    <i data-lucide="alert-circle" class="inline w-4 h-4 mr-2"></i>
+                    Somente Erros
+                </button>
+                <button class="export-btn export-btn-complete" onclick="exportExcelComplete()">
+                    <i data-lucide="check-circle" class="inline w-4 h-4 mr-2"></i>
+                    Relatório Completo
+                </button>
+                <button class="export-btn export-btn-cancel" onclick="closeExportDialog()">
+                    Cancelar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-4 py-8 pb-32">
+        <!-- Title Card -->
+        <div class="title-card welcome-card">
+            <h1>Analisador <span class="text-metal">| Rubricas - e Social</span></h1>
+        </div>
+
+        <!-- Main Content -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Welcome / Import Area -->
+            <div id="import-zone" class="lg:col-span-12 import-zone-container">
+                <input type="file" id="excel-input" class="hidden-input" accept=".xlsx, .xls">
+                <div class="import-card" onclick="document.getElementById('excel-input').click()">
+                    <div class="flex flex-col items-center gap-3">
+                        <div class="w-14 h-14 rounded-full glass-metal flex items-center justify-center">
+                            <i data-lucide="upload-cloud" class="w-7 h-7 text-metal"></i>
+                        </div>
+                        <h2 class="text-lg font-semibold">Comece por aqui</h2>
+                        <p class="text-gray-400 text-sm leading-relaxed">Importe sua planilha Excel contendo as abas "Base Detalhada", "tabela classe" e "tabela 21" para iniciar a análise.</p>
+                        <button class="mt-3 px-6 py-2 bg-emerald-500/20 hover:bg-emerald-500/40 border border-emerald-500/50 rounded-full font-semibold transition-all text-sm">
+                            Selecionar Planilha
+                        </button>
+                        <div id="import-error" class="error-message w-full mt-2">
+                            <strong>Erro ao importar:</strong> <span id="error-text"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tables Display (Hidden initially) -->
+            <div id="data-display" class="lg:col-span-12 space-y-6 hidden">
+                
+                <!-- Card: Base Detalhada -->
+                <section class="glass welcome-card overflow-hidden">
+                    <div class="card-header" onclick="toggleCard(this)">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="layers" class="text-metal w-5 h-5"></i>
+                            <h3 class="font-bold uppercase tracking-wider text-sm">Base Detalhada</h3>
+                            <span class="text-xs bg-white/10 px-2 py-1 rounded-full text-gray-300" id="count-base">0 registros</span>
+                        </div>
+                        <i data-lucide="chevron-down" class="chevron-icon text-metal w-5 h-5"></i>
+                    </div>
+                    <div class="card-content expanded" id="content-base">
+                        <div class="table-container">
+                            <table id="table-base">
+                                <thead>
+                                    <tr>
+                                        <th class="w-8">#</th>
+                                        <th>Empresa</th>
+                                        <th>Rubrica</th>
+                                        <th>Descrição</th>
+                                        <th>Classe</th>
+                                        <th>INSS</th>
+                                        <th>FGTS</th>
+                                        <th>IRRF</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <div id="pagination-base" class="pagination-controls"></div>
+                    </div>
+                </section>
+
+                <!-- Card: DADOS VALIDADOS -->
+                <section class="glass welcome-card overflow-hidden">
+                    <div class="card-header" onclick="toggleCard(this)">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="check-circle" class="text-metal w-5 h-5"></i>
+                            <h3 class="font-bold uppercase tracking-wider text-sm">Dados Validados</h3>
+                            <span class="text-xs bg-white/10 px-2 py-1 rounded-full text-gray-300" id="count-validated">0 validações</span>
+                        </div>
+                        <i data-lucide="chevron-down" class="chevron-icon text-metal w-5 h-5"></i>
+                    </div>
+                    <div class="card-content expanded" id="content-validated">
+                        <div id="validation-dashboard" class="mb-4 p-4 bg-white/5 rounded-xl border border-white/10 hidden">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div class="flex flex-col items-center gap-2">
+                                    <div id="spinner-success" class="dash-spinner" style="--spinner-color: #4ade80; --percentage: 0%;">
+                                        <span class="dash-spinner-text text-green-400">0%</span>
+                                    </div>
+                                    <span class="text-xs text-gray-400 uppercase font-bold tracking-widest">Corretos</span>
+                                </div>
+                                <div class="flex flex-col items-center gap-2">
+                                    <div id="spinner-error" class="dash-spinner" style="--spinner-color: #f87171; --percentage: 0%;">
+                                        <span class="dash-spinner-text text-red-400">0%</span>
+                                    </div>
+                                    <span class="text-xs text-gray-400 uppercase font-bold tracking-widest">Erros</span>
+                                </div>
+                                <div class="flex flex-col items-center gap-2">
+                                    <div id="spinner-warning" class="dash-spinner" style="--spinner-color: #fbbf24; --percentage: 0%;">
+                                        <span class="dash-spinner-text text-yellow-400">0%</span>
+                                    </div>
+                                    <span class="text-xs text-gray-400 uppercase font-bold tracking-widest">Avisos</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="validation-results-container" class="space-y-1">
+                            <p class="text-gray-400 text-center py-6 text-sm">Clique no ícone de validação para começar a análise</p>
+                        </div>
+                        <div id="pagination-validated" class="pagination-controls"></div>
+                    </div>
+                </section>
+
+                <!-- Card: Rubricas Divergentes -->
+                <section class="glass welcome-card overflow-hidden">
+                    <div class="card-header" onclick="toggleCard(this)">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="alert-circle" class="text-metal w-5 h-5"></i>
+                            <h3 class="font-bold uppercase tracking-wider text-sm">Rubricas Divergentes</h3>
+                            <span class="text-xs bg-white/10 px-2 py-1 rounded-full text-gray-300" id="count-divergent">0 divergências</span>
+                        </div>
+                        <i data-lucide="chevron-down" class="chevron-icon text-metal w-5 h-5"></i>
+                    </div>
+                    <div class="card-content" id="content-divergent">
+                        <div id="divergent-results-container" class="space-y-1">
+                            <p class="text-gray-400 text-center py-6 text-sm">Nenhuma divergência encontrada</p>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Card: Tabela Classe -->
+                    <section class="glass welcome-card overflow-hidden">
+                        <div class="card-header" onclick="toggleCard(this)">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="tag" class="text-metal w-5 h-5"></i>
+                                <h3 class="font-bold uppercase tracking-wider text-sm">Tabela Classe</h3>
+                                <span class="text-xs bg-white/10 px-2 py-1 rounded-full text-gray-300" id="count-classe">0 registros</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="chevron-icon text-metal w-5 h-5"></i>
+                        </div>
+                        <div class="card-content expanded" id="content-classe">
+                            <div class="table-container">
+                                <table id="table-classe">
+                                    <thead>
+                                        <tr>
+                                            <th>Código</th>
+                                            <th>Nome da Natureza</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <div id="pagination-classe" class="pagination-controls"></div>
+                        </div>
+                    </section>
+
+                    <!-- Card: Tabela 21 -->
+                    <section class="glass welcome-card overflow-hidden">
+                        <div class="card-header" onclick="toggleCard(this)">
+                            <div class="flex items-center gap-2">
+                                <i data-lucide="list" class="text-metal w-5 h-5"></i>
+                                <h3 class="font-bold uppercase tracking-wider text-sm">Tabela 21</h3>
+                                <span class="text-xs bg-white/10 px-2 py-1 rounded-full text-gray-300" id="count-21">0 registros</span>
+                            </div>
+                            <i data-lucide="chevron-down" class="chevron-icon text-metal w-5 h-5"></i>
+                        </div>
+                        <div class="card-content expanded" id="content-21">
+                            <div class="table-container">
+                                <table id="table-21">
+                                    <thead>
+                                        <tr>
+                                            <th>Código</th>
+                                            <th>Descrição</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody></tbody>
+                                </table>
+                            </div>
+                            <div id="pagination-21" class="pagination-controls"></div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Floating Footer Panel -->
+    <footer class="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-2xl glass p-3 flex items-center justify-between z-50 shadow-2xl">
+        <div class="flex items-center gap-2">
+            <!-- Botão Reimportar -->
+            <button onclick="resetAnalyzer()" class="p-2 rounded-lg glass-metal btn-action text-metal" title="Reimportar e Analisar do Zero">
+                <i data-lucide="rotate-ccw" class="w-5 h-5"></i>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <!-- Botão Validar -->
+            <button onclick="validateData()" class="p-2 rounded-lg glass-metal btn-action text-metal" title="Validar Base Detalhada">
+                <i data-lucide="check-square" class="w-5 h-5"></i>
+            </button>
+            
+            <!-- Exportação em Excel -->
+            <button onclick="showExportDialog()" class="p-2 rounded-lg glass-metal btn-action text-metal" title="Salvar em Excel">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </footer>
+
+    <input type="file" id="json-input" class="hidden-input" accept=".json">
+
+    <script>
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        let appData = {
+            base: [],
+            classe: [],
+            tabela21: [],
+            validationResults: []
+        };
+
+        // Estado de paginação
+        let currentPage = {
+            base: 0,
+            classe: 0,
+            tabela21: 0,
+            validated: 0
+        };
+        const rowsPerPage = 10;
+
+        // Regras de validação baseadas na imagem e ajustes para evitar falsos positivos
+        const validationRules = [
+            { regra: 'R1', criterio: 'Rubricas técnicas', naturezas: ['9901', '9903', '9908', '9989'], inss: '00/51', fgts: '00', irrf: '09' },
+            { regra: 'R2', criterio: '13º salário', naturezas: ['5001', '6001', '6002'], inss: '12/51', fgts: '12/21', irrf: '12' },
+            { regra: 'R3', criterio: 'Adiamento 13º', naturezas: ['5504'], inss: '00/51', fgts: '12', irrf: '09' },
+            { regra: 'R4', criterio: 'Desconto adiamento 13º', naturezas: ['9214'], inss: '00/51', fgts: '12', irrf: '09' },
+            { regra: 'R5', criterio: 'Verbas salariais mensais', naturezas: ['1000', '1050', '1204', '1207', '1211'], inss: '11/51', fgts: '11', irrf: '11' },
+            { regra: 'R6', criterio: 'Salário maternidade', naturezas: ['4050'], inss: '21/51', fgts: '11', irrf: '11' },
+            { regra: 'R7', criterio: '13º salário maternidade', naturezas: ['4051'], inss: '22/51', fgts: '00', irrf: '79/09' },
+            { regra: 'R8', criterio: 'Estagiários', naturezas: ['1350'], inss: '00/51', fgts: '00', irrf: '11' },
+            { regra: 'R9', criterio: 'Auxílio creche', naturezas: ['1406'], inss: '00/51', fgts: '00', irrf: '79' },
+            { regra: 'R10', criterio: 'Salário família', naturezas: ['1409'], inss: '00/51', fgts: '00', irrf: '79' },
+            { regra: 'R11', criterio: 'Aviso prévio indenizado', naturezas: ['6003'], inss: '00/51', fgts: '21', irrf: '74' },
+            { regra: 'R12', criterio: 'Indenizações', naturezas: ['6102', '6104'], inss: '00/51', fgts: '00', irrf: '74' },
+            { regra: 'R13', criterio: 'Retenção IRRF', naturezas: ['9203'], inss: '00/51', fgts: '00', irrf: '31/32/33/34' },
+            { regra: 'R14', criterio: 'Deduções IRRF', naturezas: ['INSS', 'Prev Priv', 'Pensão'], inss: '00/51', fgts: '00', irrf: '41/42/46' },
+            { regra: 'R15', criterio: 'Devoluções/Ajustes', naturezas: ['1099', '9299'], inss: '00/51', fgts: '00', irrf: '09' },
+            { regra: 'R16', criterio: 'Externos', naturezas: ['igual origem'], inss: 'igual origem', fgts: 'igual origem', irrf: 'igual origem' }
+        ];
+
+        const skins = [
+            "linear-gradient(to right, #000000, #152331)",
+            "linear-gradient(to right, #3f4c6b, #606c88)",
+            "linear-gradient(to right, #19547b, #ffd89b)",
+            "linear-gradient(to right, #99f2c8, #1f4037)"
+        ];
+
+        function setSkin(index) {
+            document.getElementById('main-body').style.background = skins[index];
+        }
+
+        // Função para Reimportar
+        function resetAnalyzer() {
+            appData = { base: [], classe: [], tabela21: [], validationResults: [] };
+            currentPage = { base: 0, classe: 0, tabela21: 0, validated: 0 };
+            document.getElementById('import-zone').classList.remove('hidden');
+            document.getElementById('data-display').classList.add('hidden');
+            document.getElementById('excel-input').value = '';
+            document.getElementById('import-error').classList.remove('show');
+            lucide.createIcons();
+        }
+
+        // Funções para Cards Colapsáveis
+        function toggleCard(header) {
+            const content = header.nextElementSibling;
+            const isExpanded = content.classList.contains('expanded');
+            if (isExpanded) {
+                content.classList.remove('expanded');
+            } else {
+                content.classList.add('expanded');
+            }
+            lucide.createIcons();
+        }
+
+        // Excel Import Logic
+        document.getElementById('excel-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            showLoading();
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    let progress = 0;
+                    const interval = setInterval(() => {
+                        progress += 5;
+                        updateProgress(progress);
+                        if (progress >= 100) {
+                            clearInterval(interval);
+                            processWorkbook(workbook);
+                        }
+                    }, 50);
+                } catch (err) {
+                    console.error('Erro ao ler arquivo:', err);
+                    hideLoading();
+                    showError('Erro ao ler o arquivo Excel. Verifique o formato.');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        function processWorkbook(workbook) {
+            try {
+                const sheetNames = workbook.SheetNames;
+                
+                // Processa Base Detalhada
+                const baseSheetName = sheetNames.find(s => s.toLowerCase().includes('base detalhada'));
+                if (baseSheetName) {
+                    const baseSheet = workbook.Sheets[baseSheetName];
+                    const raw = XLSX.utils.sheet_to_json(baseSheet, { defval: '', header: 1 });
+                    const headers = raw[0] || [];
+                    appData.base = raw.slice(1).map(row => {
+                        const obj = {};
+                        headers.forEach((header, idx) => { obj[header] = row[idx] || ''; });
+                        return obj;
+                    }).filter(r => r['EMPRESA'] || r['empresa']);
+                }
+
+                // Processa Tabela Classe
+                const classeSheetName = sheetNames.find(s => s.toLowerCase().includes('classe'));
+                if (classeSheetName) {
+                    const classeSheet = workbook.Sheets[classeSheetName];
+                    const raw = XLSX.utils.sheet_to_json(classeSheet, { defval: '', header: 1 });
+                    const headers = raw[1] || [];
+                    appData.classe = raw.slice(2).map(row => {
+                        const obj = {};
+                        headers.forEach((header, idx) => { obj[header] = row[idx] || ''; });
+                        return obj;
+                    }).filter(r => r['CÓDIGO'] || r['Código']);
+                }
+
+                // Processa Tabela 21
+                const t21SheetName = sheetNames.find(s => s.toLowerCase().includes('tabela 21'));
+                if (t21SheetName) {
+                    const t21Sheet = workbook.Sheets[t21SheetName];
+                    const raw = XLSX.utils.sheet_to_json(t21Sheet, { defval: '', header: 1 });
+                    const headers = raw[1] || [];
+                    appData.tabela21 = raw.slice(2).map(row => {
+                        const obj = {};
+                        headers.forEach((header, idx) => { obj[header] = row[idx] || ''; });
+                        return obj;
+                    }).filter(r => (r['CÓDIGO'] || r['Código']) && (r['DESCRIÇÃO'] || r['Descrição']));
+                }
+
+                currentPage = { base: 0, classe: 0, tabela21: 0, validated: 0 };
+                renderTables();
+                hideLoading();
+                document.getElementById('import-zone').classList.add('hidden');
+                document.getElementById('data-display').classList.remove('hidden');
+                showWelcomePopup();
+                lucide.createIcons();
+            } catch (err) {
+                console.error('Erro ao processar:', err);
+                hideLoading();
+                showError('Erro ao processar planilha: ' + err.message);
+            }
+        }
+
+        function showWelcomePopup() {
+            document.getElementById('welcome-popup').classList.add('show');
+        }
+
+        function proceedWithAnalysis() {
+            document.getElementById('welcome-popup').classList.remove('show');
+            validateData();
+        }
+
+        function renderTables() {
+            renderTablePage('base');
+            renderTablePage('classe');
+            renderTablePage('tabela21');
+            lucide.createIcons();
+        }
+
+        function renderTablePage(type) {
+            const data = appData[type];
+            const page = currentPage[type];
+            const start = page * rowsPerPage;
+            const end = start + rowsPerPage;
+            const paginatedData = data.slice(start, end);
+            
+            const tbody = document.querySelector(`#table-${type === 'tabela21' ? '21' : type} tbody`);
+            const countEl = document.getElementById(`count-${type === 'tabela21' ? '21' : type}`);
+            const paginationEl = document.getElementById(`pagination-${type === 'tabela21' ? '21' : type}`);
+
+            if (countEl) countEl.innerText = `${data.length} registros`;
+
+            if (type === 'base') {
+                tbody.innerHTML = paginatedData.map((r, i) => {
+                    const realIdx = start + i;
+                    const hasError = r.errorDetails ? 'row-error' : '';
+                    let tooltip = '';
+                    if (r.errorDetails) {
+                        const rows = r.errorDetails.map(e => `
+                            <tr>
+                                <td class="py-1 pr-2 border-b border-white/10 font-bold text-gray-400">${e.field}</td>
+                                <td class="py-1 px-2 border-b border-white/10 text-red-400">${escapeHtml(e.found)}</td>
+                                <td class="py-1 pl-2 border-b border-white/10 text-green-400">${escapeHtml(e.expected)}</td>
+                            </tr>
+                        `).join('');
+                        tooltip = `
+                            <div class="error-tooltip">
+                                <table class="w-full text-left border-collapse text-[0.7rem]">
+                                    <thead>
+                                        <tr>
+                                            <th class="pb-2 border-b border-white/20 text-metal uppercase text-[0.6rem]">Campo</th>
+                                            <th class="pb-2 border-b border-white/20 text-metal uppercase text-[0.6rem] px-2">Conteúdo</th>
+                                            <th class="pb-2 border-b border-white/20 text-metal uppercase text-[0.6rem]">Esperado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${rows}</tbody>
+                                </table>
+                            </div>
+                        `;
+                    }
+                    return `
+                        <tr id="base-row-${realIdx}" class="${hasError}">
+                            <td class="font-bold text-metal/70">${realIdx + 1}</td>
+                            <td>${escapeHtml(r['EMPRESA'] || r['Empresa'] || '')}</td>
+                            <td>${escapeHtml(r['RUBRICA'] || r['Rubrica'] || '')}</td>
+                            <td>${escapeHtml(r['DESCRIÇÃO'] || r['Descrição'] || '')}</td>
+                            <td>${escapeHtml(r['CLASSE'] || r['Classe'] || '')}</td>
+                            <td>${escapeHtml(r['INSS'] || '')}</td>
+                            <td>${escapeHtml(r['FGTS'] || '')}</td>
+                            <td>${escapeHtml(r['IRRF'] || '')}</td>
+                            ${tooltip}
+                        </tr>
+                    `;
+                }).join('');
+            } else if (type === 'classe') {
+                tbody.innerHTML = paginatedData.map(r => `
+                    <tr>
+                        <td>${escapeHtml(r['CÓDIGO'] || r['Código'] || '')}</td>
+                        <td>${escapeHtml(r['NOME DA NATUREZA DA RUBRICA'] || r['Nome da Natureza'] || '')}</td>
+                    </tr>
+                `).join('');
+            } else if (type === 'tabela21') {
+                tbody.innerHTML = paginatedData.map(r => `
+                    <tr>
+                        <td>${escapeHtml(r['CÓDIGO'] || r['Código'] || '')}</td>
+                        <td>${escapeHtml(r['DESCRIÇÃO'] || r['Descrição'] || '')}</td>
+                    </tr>
+                `).join('');
+            }
+
+            const totalPages = Math.ceil(data.length / rowsPerPage);
+            if (paginationEl) {
+                if (totalPages > 1) {
+                    paginationEl.innerHTML = `
+                        <button class="page-btn" onclick="changePage('${type}', ${page - 1})" ${page === 0 ? 'disabled' : ''}>
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <span class="text-sm text-gray-400">Página ${page + 1} de ${totalPages}</span>
+                        <button class="page-btn" onclick="changePage('${type}', ${page + 1})" ${page >= totalPages - 1 ? 'disabled' : ''}>
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    `;
+                } else {
+                    paginationEl.innerHTML = '';
+                }
+            }
+        }
+
+        function changePage(type, newPage) {
+            currentPage[type] = newPage;
+            if (type === 'validated') {
+                renderValidationPage();
+            } else {
+                renderTablePage(type);
+            }
+            lucide.createIcons();
+        }
+
+        function validateData() {
+            if (appData.base.length === 0) {
+                alert('Nenhum dado para validar! Importe uma planilha primeiro.');
+                return;
+            }
+            showLoading();
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 10;
+                updateProgress(progress);
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    performValidation();
+                    hideLoading();
+                }
+            }, 50);
+        }
+
+        function performValidation() {
+            appData.validationResults = [];
+            appData.officialReport = [];
+            let validCount = 0, errorCount = 0, warningCount = 0;
+            appData.base.forEach(r => delete r.errorDetails);
+
+            appData.base.forEach((row, index) => {
+                const classe = row['CLASSE'] || row['Classe'] || '';
+                const inss = row['INSS'] || '';
+                const fgts = row['FGTS'] || '';
+                const irrf = row['IRRF'] || '';
+                const empresa = row['EMPRESA'] || row['Empresa'] || '';
+                const rubrica = row['RUBRICA'] || row['Rubrica'] || '';
+
+                let matchedRule = validationRules.find(rule => rule.naturezas.includes(classe.toString()));
+                if (!matchedRule) {
+                    appData.validationResults.push({ type: 'warning', message: `Linha ${index + 1}: Classe "${classe}" não mapeada`, details: `${empresa} | ${rubrica}`, line: index });
+                    warningCount++;
+                    return;
+                }
+
+                const check = (ruleVal, actual) => {
+                    if (ruleVal === 'igual origem') return true;
+                    const expected = ruleVal.toString().split('/');
+                    return expected.includes(actual.toString());
+                };
+
+                const inssValid = check(matchedRule.inss, inss);
+                const fgtsValid = check(matchedRule.fgts, fgts);
+                const irrfValid = check(matchedRule.irrf, irrf);
+
+                if (inssValid && fgtsValid && irrfValid) {
+                    appData.validationResults.push({ type: 'success', message: `Linha ${index + 1}: ✓ OK`, details: `${empresa} | ${rubrica}`, line: index });
+                    validCount++;
+                } else {
+                    let errorDetails = [];
+                    if (!inssValid) errorDetails.push({ field: 'INSS', found: inss, expected: matchedRule.inss });
+                    if (!fgtsValid) errorDetails.push({ field: 'FGTS', found: fgts, expected: matchedRule.fgts });
+                    if (!irrfValid) errorDetails.push({ field: 'IRRF', found: irrf, expected: matchedRule.irrf });
+                    
+                    appData.base[index].errorDetails = errorDetails;
+                    
+                    errorDetails.forEach(err => {
+                        appData.officialReport.push({
+                            'rubricas dos erros': rubrica,
+                            'linha do erro': index + 1,
+                            'campo com erro': err.field,
+                            'valor esperado': err.expected,
+                            'conteúdo do campo': err.found
+                        });
+                    });
+
+                    const errorMsg = errorDetails.map(e => `${e.field}: esp ${e.expected}, enc ${e.found}`).join(' | ');
+                    appData.validationResults.push({ type: 'error', message: `Linha ${index + 1}: ✗ ERRO`, details: `${empresa} | ${rubrica} | ${errorMsg}`, line: index });
+                    errorCount++;
+                }
+            });
+
+            currentPage.validated = 0;
+            updateDashboard(validCount, errorCount, warningCount);
+            renderValidationPage();
+            renderDivergentPage();
+            renderTablePage('base');
+            lucide.createIcons();
+        }
+
+        function updateDashboard(valid, error, warning) {
+            const total = appData.base.length;
+            const pValid = Math.round((valid / total) * 100);
+            const pError = Math.round((error / total) * 100);
+            const pWarning = Math.round((warning / total) * 100);
+
+            document.getElementById('validation-dashboard').classList.remove('hidden');
+            
+            const setSpinner = (id, percent, color) => {
+                const el = document.getElementById(id);
+                el.style.setProperty('--percentage', `${percent}%`);
+                el.querySelector('.dash-spinner-text').innerText = `${percent}%`;
+            };
+
+            setSpinner('spinner-success', pValid);
+            setSpinner('spinner-error', pError);
+            setSpinner('spinner-warning', pWarning);
+        }
+
+        function renderValidationPage() {
+            const container = document.getElementById('validation-results-container');
+            const paginationEl = document.getElementById('pagination-validated');
+            const countElement = document.getElementById('count-validated');
+            
+            const data = appData.validationResults;
+            const page = currentPage.validated;
+            const start = page * rowsPerPage;
+            const end = start + rowsPerPage;
+            const paginatedData = data.slice(start, end);
+
+            countElement.innerText = `${data.length} validações`;
+
+            let html = '';
+            paginatedData.forEach(r => {
+                const color = r.type === 'error' ? 'red' : r.type === 'warning' ? 'yellow' : 'green';
+                html += `
+                    <div class="validation-item ${r.type}" onclick="scrollToRow(${r.line})">
+                        <div class="font-semibold text-${color}-400">${r.message}</div>
+                        <div class="text-xs opacity-70">${r.details}</div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+
+            const totalPages = Math.ceil(data.length / rowsPerPage);
+            if (paginationEl) {
+                if (totalPages > 1) {
+                    paginationEl.innerHTML = `
+                        <button class="page-btn" onclick="changePage('validated', ${page - 1})" ${page === 0 ? 'disabled' : ''}>
+                            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                        </button>
+                        <span class="text-sm text-gray-400">Página ${page + 1} de ${totalPages}</span>
+                        <button class="page-btn" onclick="changePage('validated', ${page + 1})" ${page >= totalPages - 1 ? 'disabled' : ''}>
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    `;
+                } else {
+                    paginationEl.innerHTML = '';
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function renderDivergentPage() {
+            const container = document.getElementById('divergent-results-container');
+            const countElement = document.getElementById('count-divergent');
+            
+            const divergentRows = appData.base
+                .map((row, index) => ({ ...row, originalIndex: index }))
+                .filter(r => r.errorDetails && r.errorDetails.length > 0);
+
+            countElement.innerText = `${divergentRows.length} divergências`;
+
+            if (divergentRows.length === 0) {
+                container.innerHTML = '<p class="text-gray-400 text-center py-6 text-sm">Nenhuma divergência encontrada</p>';
+                return;
+            }
+
+            let html = '';
+            divergentRows.forEach((row) => {
+                const rubrica = row['RUBRICA'] || row['Rubrica'] || '';
+                const empresa = row['EMPRESA'] || row['Empresa'] || '';
+                const classe = row['CLASSE'] || row['Classe'] || '';
+                
+                html += `
+                    <div class="divergent-item" onclick="showDivergentDetails(${row.originalIndex}, '${escapeHtml(rubrica)}', '${escapeHtml(empresa)}', '${escapeHtml(classe)}', ${JSON.stringify(row.errorDetails).replace(/"/g, '&quot;')})">
+                        <div class="divergent-item-title">${escapeHtml(rubrica)}</div>
+                        <div class="divergent-item-detail">${escapeHtml(empresa)} | Classe: ${escapeHtml(classe)}</div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+            lucide.createIcons();
+        }
+
+        function showDivergentDetails(originalIndex, rubrica, empresa, classe, errorDetails) {
+            const modal = document.getElementById('divergent-modal');
+            const detailsDiv = document.getElementById('modal-divergent-details');
+            const row = appData.base[originalIndex];
+            
+            let html = `
+                <div class="mb-4 pb-4 border-b border-white/10">
+                    <p class="text-sm"><strong>Rubrica:</strong> ${rubrica}</p>
+                    <p class="text-sm"><strong>Empresa:</strong> ${empresa}</p>
+                    <p class="text-sm"><strong>Classe:</strong> ${classe}</p>
+                    <p class="text-sm"><strong>Linha (Base Detalhada):</strong> <a href="#" onclick="event.preventDefault(); closeDivergentModal(); scrollToRow(${originalIndex})" class="text-metal underline hover:text-white transition-colors">${originalIndex + 1}</a></p>
+            `;
+            
+            if (row) {
+                html += `
+                    <p class="text-sm mt-2"><strong>Descrição:</strong> ${escapeHtml(row['DESCRIÇÃO'] || row['Descrição'] || '')}</p>
+                    <p class="text-sm"><strong>INSS:</strong> ${escapeHtml(row['INSS'] || '')}</p>
+                    <p class="text-sm"><strong>FGTS:</strong> ${escapeHtml(row['FGTS'] || '')}</p>
+                    <p class="text-sm"><strong>IRRF:</strong> ${escapeHtml(row['IRRF'] || '')}</p>
+                `;
+            }
+            
+            html += `</div>
+                <div class="space-y-3">
+                    <p class="text-sm font-semibold text-metal">Divergências encontradas:</p>
+            `;
+            
+            errorDetails.forEach(err => {
+                html += `
+                    <div class="bg-red-500/10 border border-red-500/30 rounded-lg p-3">
+                        <p class="text-sm font-bold text-red-400">${err.field}</p>
+                        <p class="text-xs text-gray-300 mt-1"><strong>Encontrado:</strong> ${escapeHtml(err.found)}</p>
+                        <p class="text-xs text-green-400 mt-1"><strong>Esperado:</strong> ${escapeHtml(err.expected)}</p>
+                    </div>
+                `;
+            });
+            
+            html += '</div>';
+            detailsDiv.innerHTML = html;
+            modal.classList.add('show');
+        }
+
+        function closeDivergentModal() {
+            document.getElementById('divergent-modal').classList.remove('show');
+        }
+
+        function scrollToRow(rowIndex) {
+            const page = Math.floor(rowIndex / rowsPerPage);
+            currentPage.base = page;
+            renderTablePage('base');
+            document.querySelector('#content-base').classList.add('expanded');
+            setTimeout(() => {
+                const row = document.getElementById(`base-row-${rowIndex}`);
+                if (row) {
+                    document.querySelectorAll('#table-base tr').forEach(r => r.classList.remove('highlight'));
+                    row.classList.add('highlight');
+                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 100);
+        }
+
+        // Export Functions
+        function showExportDialog() {
+            if (appData.base.length === 0) {
+                alert('Nenhum dado para exportar!');
+                return;
+            }
+            document.getElementById('export-dialog').classList.add('show');
+        }
+
+        function closeExportDialog() {
+            document.getElementById('export-dialog').classList.remove('show');
+        }
+
+        function exportExcelErrors() {
+            if (!appData.officialReport || appData.officialReport.length === 0) {
+                alert('Nenhum erro encontrado para exportar!');
+                return;
+            }
+            
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet(appData.officialReport);
+            
+            // Aplicar estilos ao cabeçalho
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            for (let C = range.s.c; C <= range.e.c; ++C) {
+                const address = XLSX.utils.encode_col(C) + "1";
+                if (!ws[address]) continue;
+                ws[address].fill = { fgColor: { rgb: "FFFF00" } };
+                ws[address].font = { color: { rgb: "FF8C00" }, bold: true };
+            }
+            
+            // Definir largura das colunas
+            const wscols = [
+                {wch: 25},
+                {wch: 15},
+                {wch: 15},
+                {wch: 20},
+                {wch: 20}
+            ];
+            ws['!cols'] = wscols;
+
+            XLSX.utils.book_append_sheet(wb, ws, "Erros");
+            XLSX.writeFile(wb, "relatorio_erros.xlsx");
+            closeExportDialog();
+        }
+
+        function exportExcelComplete() {
+            if (appData.base.length === 0) {
+                alert('Nenhum dado para exportar!');
+                return;
+            }
+            
+            const wb = XLSX.utils.book_new();
+            
+            // Preparar dados com status
+            const exportData = appData.base.map((row, idx) => ({
+                '#': idx + 1,
+                'Empresa': row['EMPRESA'] || row['Empresa'] || '',
+                'Rubrica': row['RUBRICA'] || row['Rubrica'] || '',
+                'Descrição': row['DESCRIÇÃO'] || row['Descrição'] || '',
+                'Classe': row['CLASSE'] || row['Classe'] || '',
+                'INSS': row['INSS'] || '',
+                'FGTS': row['FGTS'] || '',
+                'IRRF': row['IRRF'] || '',
+                'Status': row.errorDetails ? 'ERRO' : 'OK'
+            }));
+            
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            
+            // Aplicar estilos ao cabeçalho
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            for (let C = range.s.c; C <= range.e.c; ++C) {
+                const address = XLSX.utils.encode_col(C) + "1";
+                if (!ws[address]) continue;
+                ws[address].fill = { fgColor: { rgb: "FFFF00" } };
+                ws[address].font = { color: { rgb: "FF8C00" }, bold: true };
+            }
+            
+            // Definir largura das colunas
+            const wscols = [
+                {wch: 8},
+                {wch: 20},
+                {wch: 15},
+                {wch: 25},
+                {wch: 12},
+                {wch: 12},
+                {wch: 12},
+                {wch: 12},
+                {wch: 12}
+            ];
+            ws['!cols'] = wscols;
+
+            XLSX.utils.book_append_sheet(wb, ws, "Relatório Completo");
+            XLSX.writeFile(wb, "relatorio_completo.xlsx");
+            closeExportDialog();
+        }
+
+        function showLoading() { document.getElementById('loading-overlay').style.display = 'flex'; updateProgress(0); }
+        function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
+        function updateProgress(val) { document.getElementById('progress-text').innerText = `${val}%`; }
+        function showError(message) {
+            const errorDiv = document.getElementById('import-error');
+            document.getElementById('error-text').innerText = message;
+            errorDiv.classList.add('show');
+        }
+
+        function escapeHtml(text) {
+            if (text === undefined || text === null) return '';
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+
+        window.onload = () => { lucide.createIcons(); };
+    </script>
+</body>
+</html>
